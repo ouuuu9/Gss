@@ -111,6 +111,7 @@ npm run dev        # 启动开发服务器 -host
 - **并发防护**：`@Idempotent` 幂等注解（3 秒窗口）+ 全链路 CAS 条件更新（`WHERE status = 前置状态`），防止重复派单/重复刷卡/重复缴费
 - **预约防超约**：时段容量通过 `UPDATE ... WHERE booked_count < capacity` 单语句原子扣减，InnoDB 行锁保证并发正确
 - **AOP 三件套**：`@AuditLog` 操作审计（参数脱敏落库）、`@Idempotent` 防重复提交、`@RefreshScreen` 大屏实时刷新
+- **大屏实时推送（SSE）**：`GET /api/screen/stream` 以 `text/event-stream` 单向推送，`SseEmitter` 维护在线连接；写操作经 `@RefreshScreen` 切面触发广播，30 秒注释心跳保活兼防代理断连；前端用 `fetch` + `ReadableStream` 消费，JWT 仍走 `Authorization` 头
 - **定时任务**：每 60 秒扫描超时未进闸的预约，自动释放名额并将单证回退为已派单
 - **数据完整性**：删除公司/司机/拖车前校验关联记录，有历史单证的改软删除（停用保留档案），历史数据可正常展示
 - **收费规则**：GR-F 还重单 50 元/单、PI-F 提重单 80 元/单（`application.yml` 可配），派单时生成收费记录，取消派单自动回滚；**出闸前须缴清**
@@ -126,13 +127,13 @@ Gss/
 │       ├── java/com/gss/
 │       │   ├── GssApplication.java
 │       │   ├── common/         # Result / PageResult / Constants / EirStatus / CompanyScope / 异常 / 全局异常处理 / Excel导出
-│       │   ├── config/         # WebConfig / WebSocketConfig / DataInitializer / SecurityConfig / SwaggerConfig
+│       │   ├── config/         # WebConfig / DataInitializer / SecurityConfig / SwaggerConfig
 │       │   ├── security/       # JwtUtil / JwtInterceptor / RequireRole / UserContext
 │       │   ├── annotation/     # @AuditLog / @Idempotent / @RefreshScreen
 │       │   ├── aspect/         # 审计 / 幂等 / 大屏刷新 三个切面
 │       │   ├── statemachine/   # EirEvent / EirStateMachine 状态机引擎
 │       │   ├── task/           # ApptReleaseTask 预约超时释放定时任务
-│       │   ├── websocket/      # 数据大屏 WebSocket 推送
+│       │   ├── sse/            # ScreenSseService 大屏 SSE 推送
 │       │   ├── entity/         # 实体
 │       │   ├── mapper/         # Mapper 接口
 │       │   ├── dto/            # 请求 DTO
