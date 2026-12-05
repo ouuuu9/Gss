@@ -1,6 +1,6 @@
 package com.gss.aspect;
 
-import com.gss.websocket.ScreenWebSocketHandler;
+import com.gss.sse.ScreenSseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.annotation.AfterReturning;
@@ -20,12 +20,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ScreenRefreshAspect {
 
-    private final ScreenWebSocketHandler screenWebSocketHandler;
+    private final ScreenSseService screenSseService;
 
     @AfterReturning("@annotation(com.gss.annotation.RefreshScreen)")
     public void afterSuccess() {
         try {
-            screenWebSocketHandler.broadcast();
+            screenSseService.broadcast();
         } catch (Exception e) {
             log.error("大屏数据推送失败", e);
         }
