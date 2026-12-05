@@ -4,8 +4,8 @@
     <div class="screen-header">
       <h1>集装箱码头闸口数据可视化大屏</h1>
       <div class="header-right">
-        <div class="ws-status" :class="{ online: wsConnected }">
-          <span class="ws-dot"></span>{{ wsConnected ? '实时推送中' : '连接已断开' }}
+        <div class="sse-status" :class="{ online: sseConnected }">
+          <span class="sse-dot"></span>{{ sseConnected ? '实时推送中' : '连接已断开' }}
         </div>
         <div class="header-time">{{ currentTime }}</div>
         <el-tooltip :content="isFullscreen ? '退出全屏' : '全屏显示'" placement="left">
@@ -94,45 +94,83 @@ function onFullscreenChange() {
   setTimeout(resizeCharts, 120)
 }
 
-/* ==================== WebSocket 实时推送 ==================== */
-const wsConnected = ref(false)
-let ws = null
-let wsReconnectTimer = null
+/* ==================== SSE 实时推送 ==================== */
+const sseConnected = ref(false)
+let sseAbort = null
+let sseReconnectTimer = null
+let sseErrorCount = 0
 let destroyed = false
 
-function connectWebSocket() {
+/**
+ * 建立 SSE 连接（text/event-stream，服务端单向推送）。
+ * 浏览器原生 EventSource 无法自定义请求头，这里用 fetch + ReadableStream 消费事件流，
+ * 以便 JWT 走 Authorization 头而不是暴露在 URL 上。
+ */
+async function connectSse() {
   const token = localStorage.getItem('gss_token')
-  if (!token) return
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  if (!token || destroyed) return
+  sseAbort = new AbortController()
   try {
-    ws = new WebSocket(`${proto}://${location.host}/ws/screen?token=${encodeURIComponent(token)}`)
+    const resp = await fetch('/api/screen/stream', {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+      signal: sseAbort.signal
+    })
+    if (!resp.ok || !resp.body) throw new Error(`SSE 连接失败：HTTP ${resp.status}`)
+    sseConnected.value = true
+    sseErrorCount = 0
+    await readSseStream(resp.body)
   } catch (e) {
-    scheduleReconnect()
-    return
+    // 页面卸载或主动断开，不再重连
+    if (destroyed || e.name === 'AbortError') return
   }
-  ws.onopen = () => { wsConnected.value = true }
-  ws.onmessage = (event) => {
-    try {
-      // 收到推送的最新统计数据，直接刷新卡片与图表
-      screenData.value = JSON.parse(event.data)
-      initCharts()
-    } catch (e) {
-      // 忽略无法解析的消息
-    }
-  }
-  ws.onclose = () => {
-    wsConnected.value = false
-    if (!destroyed) scheduleReconnect()
-  }
-  ws.onerror = () => { ws?.close() }
+  sseConnected.value = false
+  scheduleSseReconnect()
 }
 
-function scheduleReconnect() {
-  if (destroyed || wsReconnectTimer) return
+/** 逐帧解析 text/event-stream：data 行累积、空行结束一帧；以冒号开头的是心跳注释，直接忽略 */
+async function readSseStream(body) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let dataLines = []
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let pos
+    while ((pos = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, pos).replace(/\r$/, '')
+      buffer = buffer.slice(pos + 1)
+      if (line === '') {
+        applySseFrame(dataLines)
+        dataLines = []
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).replace(/^ /, ''))
+      }
+    }
+  }
+  applySseFrame(dataLines)
+}
+
+function applySseFrame(lines) {
+  if (!lines.length) return
+  try {
+    // 收到推送的最新统计数据，直接刷新卡片与图表
+    screenData.value = JSON.parse(lines.join('\n'))
+    initCharts()
+  } catch (e) {
+    // 忽略无法解析的消息
+  }
+}
+
+function scheduleSseReconnect() {
+  if (destroyed || sseReconnectTimer) return
+  // 连续失败超过 5 次（如 token 过期返回 401）停止重试，避免无效轮询
+  if (++sseErrorCount > 5) return
   // 断线 5 秒后自动重连
-  wsReconnectTimer = setTimeout(() => {
-    wsReconnectTimer = null
-    connectWebSocket()
+  sseReconnectTimer = setTimeout(() => {
+    sseReconnectTimer = null
+    connectSse()
   }, 5000)
 }
 
@@ -182,15 +220,16 @@ onMounted(async () => {
   }
   await nextTick()
   initCharts()
-  connectWebSocket()
+  connectSse()
   window.addEventListener('resize', resizeCharts)
   document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onBeforeUnmount(() => {
   destroyed = true
-  if (wsReconnectTimer) clearTimeout(wsReconnectTimer)
-  ws?.close()
+  if (sseReconnectTimer) clearTimeout(sseReconnectTimer)
+  // 中断流式请求，服务端在连接结束时自动回收 SseEmitter
+  sseAbort?.abort()
   if (timeTimer) clearInterval(timeTimer)
   window.removeEventListener('resize', resizeCharts)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
@@ -457,8 +496,8 @@ function initGaugeChart() {
   color: #36d1dc;
 }
 
-/* WebSocket 连接状态指示 */
-.ws-status {
+/* SSE 连接状态指示 */
+.sse-status {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -466,20 +505,20 @@ function initGaugeChart() {
   color: #8aa9c9;
 }
 
-.ws-dot {
+.sse-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #eb3349;
 }
 
-.ws-status.online .ws-dot {
+.sse-status.online .sse-dot {
   background: #38ef7d;
   box-shadow: 0 0 6px rgba(56, 239, 125, 0.8);
-  animation: ws-blink 2s ease-in-out infinite;
+  animation: sse-blink 2s ease-in-out infinite;
 }
 
-@keyframes ws-blink {
+@keyframes sse-blink {
   50% { opacity: 0.4; }
 }
 

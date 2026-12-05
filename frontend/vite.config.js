@@ -36,12 +36,6 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true
       },
-      // WebSocket 大屏实时推送
-      '/ws': {
-        target: 'ws://localhost:8080',
-        ws: true,
-        changeOrigin: true
-      },
       // Swagger 页面资源
       '/swagger-ui': {
         target: 'http://localhost:8080',
