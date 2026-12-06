@@ -8,7 +8,7 @@ B/S 架构 Web 信息管理系统，模拟集装箱码头闸口无纸化作业�
 
 | 端 | 技术 |
 |---|---|
-| 后端 | Java 17、Spring Boot 3.2.x、MyBatis、MySQL 8、JWT（jjwt 0.12.x）、BCrypt |
+| 后端 | Java 17、Spring Boot 3.2.x、MyBatis-Plus 3.5.7、MySQL 8、JWT（jjwt 0.12.x）、BCrypt |
 | 前端 | Vue 3、Vite 5、Element Plus、Axios、Pinia、Vue Router |
 | 架构 | 前后端分离，后端单体应用；无 Redis / 消息队列等中间件 |
 
@@ -141,7 +141,7 @@ Gss/
 │       │   └── controller/     # REST 接口
 │       └── resources/
 │           ├── application.yml
-│           └── mapper/         # MyBatis XML
+│           └── mapper/         # MyBatis XML（复杂查询）+ BaseMapper（单表 CRUD）
 └── frontend/                   # Vue3 前端
     └── src/
         ├── api/                # axios 封装与接口定义

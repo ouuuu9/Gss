@@ -18,11 +18,15 @@ spring:
     # 密码不入库：通过环境变量 DB_PASSWORD 注入，本地默认 123456 仅用于开发
     password: ${DB_PASSWORD:123456}
 
-mybatis:
+mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.gss.entity
   configuration:
     map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      # 主键沿用数据库 AUTO_INCREMENT，不使用 MP 默认的雪花 ID，避免与既有数据冲突
+      id-type: auto
 
 # JWT 配置
 jwt:

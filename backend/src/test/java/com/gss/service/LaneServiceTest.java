@@ -87,7 +87,7 @@ class LaneServiceTest {
     /** (gate_no, lane_no) 唯一冲突 → 业务提示 */
     @Test
     void duplicateLaneRejected() {
-        when(laneMapper.insert(any())).thenThrow(new DuplicateKeyException("uk_gate_lane"));
+        when(laneMapper.insert(any(GateLane.class))).thenThrow(new DuplicateKeyException("uk_gate_lane"));
 
         BusinessException error = assertThrows(BusinessException.class, () -> service.create(dto()));
 

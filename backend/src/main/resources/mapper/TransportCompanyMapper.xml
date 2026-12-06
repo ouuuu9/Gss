@@ -7,11 +7,7 @@
         SELECT * FROM transport_company ORDER BY id ASC
     </select>
 
-    <select id="selectById" resultType="com.gss.entity.TransportCompany">
-        SELECT * FROM transport_company WHERE id = #{id}
-    </select>
-
-    <select id="selectPage" resultType="com.gss.entity.TransportCompany">
+<select id="selectPage" resultType="com.gss.entity.TransportCompany">
         SELECT *
         FROM transport_company
         <where>
@@ -39,24 +35,7 @@
         </where>
     </select>
 
-    <insert id="insert" parameterType="com.gss.entity.TransportCompany" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO transport_company (code, name, contact, phone, status)
-        VALUES (#{code}, #{name}, #{contact}, #{phone}, #{status})
-    </insert>
-
-    <update id="update" parameterType="com.gss.entity.TransportCompany">
-        UPDATE transport_company
-        <set>
-            <if test="code != null">code = #{code},</if>
-            <if test="name != null">name = #{name},</if>
-            <if test="contact != null">contact = #{contact},</if>
-            <if test="phone != null">phone = #{phone},</if>
-            <if test="status != null">status = #{status},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
-    <select id="hasRelatedRecords" resultType="java.lang.Integer">
+<select id="hasRelatedRecords" resultType="java.lang.Integer">
         SELECT CASE WHEN EXISTS (SELECT 1 FROM driver     WHERE company_id = #{companyId})
                    OR EXISTS (SELECT 1 FROM tractor      WHERE company_id = #{companyId})
                    OR EXISTS (SELECT 1 FROM sys_user     WHERE company_id = #{companyId})
@@ -64,9 +43,5 @@
                    OR EXISTS (SELECT 1 FROM fee_record   WHERE company_id = #{companyId})
              THEN 1 ELSE 0 END
     </select>
-
-    <delete id="deleteById">
-        DELETE FROM transport_company WHERE id = #{id}
-    </delete>
 
 </mapper>

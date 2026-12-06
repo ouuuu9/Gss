@@ -7,11 +7,7 @@
         SELECT * FROM tractor WHERE ic_card_no = #{icCardNo}
     </select>
 
-    <select id="selectById" resultType="com.gss.entity.Tractor">
-        SELECT * FROM tractor WHERE id = #{id}
-    </select>
-
-    <select id="selectPage" resultType="com.gss.vo.TractorVO">
+<select id="selectPage" resultType="com.gss.vo.TractorVO">
         SELECT t.id, t.plate_no, t.frame_no, t.ic_card_no, t.company_id, t.axle_num, t.status, t.create_time,
                c.name AS companyName
         FROM tractor t
@@ -47,25 +43,7 @@
         </where>
     </select>
 
-    <insert id="insert" parameterType="com.gss.entity.Tractor" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO tractor (plate_no, frame_no, ic_card_no, company_id, axle_num, status)
-        VALUES (#{plateNo}, #{frameNo}, #{icCardNo}, #{companyId}, #{axleNum}, #{status})
-    </insert>
-
-    <update id="update" parameterType="com.gss.entity.Tractor">
-        UPDATE tractor
-        <set>
-            <if test="plateNo != null">plate_no = #{plateNo},</if>
-            <if test="frameNo != null">frame_no = #{frameNo},</if>
-            <if test="icCardNo != null">ic_card_no = #{icCardNo},</if>
-            <if test="companyId != null">company_id = #{companyId},</if>
-            <if test="axleNum != null">axle_num = #{axleNum},</if>
-            <if test="status != null">status = #{status},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
-    <select id="hasActiveEir" resultType="java.lang.Integer">
+<select id="hasActiveEir" resultType="java.lang.Integer">
         SELECT CASE WHEN EXISTS (
             SELECT 1 FROM eir_order
             WHERE tractor_id = #{tractorId}
@@ -80,9 +58,5 @@
               AND status IN ('DONE', 'CANCELLED')
         ) THEN 1 ELSE 0 END
     </select>
-
-    <delete id="deleteById">
-        DELETE FROM tractor WHERE id = #{id}
-    </delete>
 
 </mapper>

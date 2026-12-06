@@ -68,7 +68,7 @@ public class CompanyService {
         if (dto.getStatus() != null) {
             company.setStatus(dto.getStatus());
         }
-        companyMapper.update(company);
+        companyMapper.updateById(company);
     }
 
     public void delete(Long id) {

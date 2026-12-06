@@ -7,11 +7,7 @@
         SELECT * FROM driver ORDER BY id ASC
     </select>
 
-    <select id="selectById" resultType="com.gss.entity.Driver">
-        SELECT * FROM driver WHERE id = #{id}
-    </select>
-
-    <select id="selectPage" resultType="com.gss.vo.DriverVO">
+<select id="selectPage" resultType="com.gss.vo.DriverVO">
         SELECT d.id, d.name, d.phone, d.license_no, d.tractor_id, d.company_id, d.status, d.create_time,
                c.name AS companyName,
                t.plate_no AS plateNo
@@ -49,25 +45,7 @@
         </where>
     </select>
 
-    <insert id="insert" parameterType="com.gss.entity.Driver" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO driver (name, phone, license_no, tractor_id, company_id, status)
-        VALUES (#{name}, #{phone}, #{licenseNo}, #{tractorId}, #{companyId}, #{status})
-    </insert>
-
-    <update id="update" parameterType="com.gss.entity.Driver">
-        UPDATE driver
-        <set>
-            <if test="name != null">name = #{name},</if>
-            <if test="phone != null">phone = #{phone},</if>
-            <if test="licenseNo != null">license_no = #{licenseNo},</if>
-            <if test="tractorId != null">tractor_id = #{tractorId},</if>
-            <if test="companyId != null">company_id = #{companyId},</if>
-            <if test="status != null">status = #{status},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
-    <select id="hasActiveEir" resultType="java.lang.Integer">
+<select id="hasActiveEir" resultType="java.lang.Integer">
         SELECT CASE WHEN EXISTS (
             SELECT 1 FROM eir_order
             WHERE driver_id = #{driverId}
@@ -82,9 +60,5 @@
               AND status IN ('DONE', 'CANCELLED')
         ) THEN 1 ELSE 0 END
     </select>
-
-    <delete id="deleteById">
-        DELETE FROM driver WHERE id = #{id}
-    </delete>
 
 </mapper>

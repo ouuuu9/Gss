@@ -7,31 +7,11 @@
         SELECT * FROM gate_lane ORDER BY gate_no, lane_no
     </select>
 
-    <select id="selectById" resultType="com.gss.entity.GateLane">
-        SELECT * FROM gate_lane WHERE id = #{id}
-    </select>
-
-    <select id="selectByLaneNo" resultType="com.gss.entity.GateLane">
+<select id="selectByLaneNo" resultType="com.gss.entity.GateLane">
         SELECT * FROM gate_lane WHERE lane_no = #{laneNo} LIMIT 1
     </select>
 
-    <insert id="insert" parameterType="com.gss.entity.GateLane" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO gate_lane (gate_no, lane_no, capacity_per_slot, status, remark)
-        VALUES (#{gateNo}, #{laneNo}, #{capacityPerSlot}, #{status}, #{remark})
-    </insert>
-
-    <update id="update" parameterType="com.gss.entity.GateLane">
-        UPDATE gate_lane
-        <set>
-            <if test="gateNo != null">gate_no = #{gateNo},</if>
-            <if test="laneNo != null">lane_no = #{laneNo},</if>
-            <if test="capacityPerSlot != null">capacity_per_slot = #{capacityPerSlot},</if>
-            <if test="remark != null">remark = #{remark},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
-    <update id="updateStatus">
+<update id="updateStatus">
         UPDATE gate_lane SET status = #{status} WHERE id = #{id}
     </update>
 

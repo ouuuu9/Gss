@@ -79,7 +79,7 @@ public class LaneService {
         lane.setCapacityPerSlot(dto.getCapacityPerSlot());
         lane.setRemark(dto.getRemark());
         try {
-            laneMapper.update(lane);
+            laneMapper.updateById(lane);
         } catch (DuplicateKeyException conflict) {
             throw new BusinessException("同一闸口下的车道号已存在：" + dto.getGateNo() + " / " + dto.getLaneNo());
         }

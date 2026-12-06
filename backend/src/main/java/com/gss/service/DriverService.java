@@ -91,7 +91,7 @@ public class DriverService {
         if (dto.getStatus() != null) {
             driver.setStatus(dto.getStatus());
         }
-        driverMapper.update(driver);
+        driverMapper.updateById(driver);
     }
 
     /**
@@ -110,7 +110,7 @@ public class DriverService {
             Driver driver = new Driver();
             driver.setId(id);
             driver.setStatus(0);
-            driverMapper.update(driver);
+            driverMapper.updateById(driver);
             return false;
         }
         driverMapper.deleteById(id);

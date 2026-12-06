@@ -2,6 +2,7 @@ package com.gss.mapper;
 
 import com.gss.entity.GateLane;
 import com.gss.vo.LaneCapacityCellVO;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
@@ -10,17 +11,14 @@ import java.util.List;
 /**
  * 闸口车道 Mapper（M3）
  */
-public interface GateLaneMapper {
+public interface GateLaneMapper extends BaseMapper<GateLane> {
 
     List<GateLane> selectAll();
 
-    GateLane selectById(@Param("id") Long id);
 
     GateLane selectByLaneNo(@Param("laneNo") String laneNo);
 
-    int insert(GateLane lane);
 
-    int update(GateLane lane);
 
     int updateStatus(@Param("id") Long id, @Param("status") String status);
 

@@ -2,6 +2,7 @@ package com.gss.mapper;
 
 import com.gss.entity.Driver;
 import com.gss.vo.DriverVO;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -9,13 +10,12 @@ import java.util.List;
 /**
  * 司机 Mapper
  */
-public interface DriverMapper {
+public interface DriverMapper extends BaseMapper<Driver> {
 
     /** 查询全部司机 */
     List<Driver> selectAll();
 
     /** 按ID查询 */
-    Driver selectById(@Param("id") Long id);
 
     /** 分页查询（含公司名称、绑定车牌） */
     List<DriverVO> selectPage(@Param("name") String name,
@@ -30,13 +30,10 @@ public interface DriverMapper {
                    @Param("companyId") Long companyId);
 
     /** 新增 */
-    int insert(Driver driver);
 
     /** 修改 */
-    int update(Driver driver);
 
     /** 删除 */
-    int deleteById(@Param("id") Long id);
 
     /** 检查该司机是否仍有未完成的单证引用（已派单/已预约/已进闸/已出闸状态） */
     int hasActiveEir(@Param("driverId") Long driverId);

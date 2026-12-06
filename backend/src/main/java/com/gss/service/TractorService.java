@@ -66,7 +66,7 @@ public class TractorService {
         if (dto.getStatus() != null) {
             tractor.setStatus(dto.getStatus());
         }
-        tractorMapper.update(tractor);
+        tractorMapper.updateById(tractor);
     }
 
     /**
@@ -85,7 +85,7 @@ public class TractorService {
             Tractor tractor = new Tractor();
             tractor.setId(id);
             tractor.setStatus(0);
-            tractorMapper.update(tractor);
+            tractorMapper.updateById(tractor);
             return false;
         }
         tractorMapper.deleteById(id);

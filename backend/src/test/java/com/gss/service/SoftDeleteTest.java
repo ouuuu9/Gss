@@ -60,7 +60,7 @@ class SoftDeleteTest {
         boolean removed = service.delete(1L);
 
         assertFalse(removed);
-        verify(driverMapper).update(argThat(d -> d.getId().equals(1L) && Integer.valueOf(0).equals(d.getStatus())));
+        verify(driverMapper).updateById(argThat((Driver d) -> d.getId().equals(1L) && Integer.valueOf(0).equals(d.getStatus())));
         verify(driverMapper, never()).deleteById(1L);
     }
 
@@ -80,7 +80,7 @@ class SoftDeleteTest {
 
         assertTrue(removed);
         verify(driverMapper).deleteById(1L);
-        verify(driverMapper, never()).update(argThat(d -> d.getId().equals(1L)));
+        verify(driverMapper, never()).updateById(argThat((Driver d) -> d.getId().equals(1L)));
     }
 
     /** 有历史单证的拖车删除时应改为停用，不物理删除 */
@@ -98,7 +98,7 @@ class SoftDeleteTest {
         boolean removed = service.delete(2L);
 
         assertFalse(removed);
-        verify(tractorMapper).update(argThat(t -> t.getId().equals(2L) && Integer.valueOf(0).equals(t.getStatus())));
+        verify(tractorMapper).updateById(argThat((Tractor t) -> t.getId().equals(2L) && Integer.valueOf(0).equals(t.getStatus())));
         verify(tractorMapper, never()).deleteById(2L);
     }
 
@@ -118,6 +118,6 @@ class SoftDeleteTest {
 
         assertTrue(removed);
         verify(tractorMapper).deleteById(2L);
-        verify(tractorMapper, never()).update(argThat(t -> t.getId().equals(2L)));
+        verify(tractorMapper, never()).updateById(argThat((Tractor t) -> t.getId().equals(2L)));
     }
 }
