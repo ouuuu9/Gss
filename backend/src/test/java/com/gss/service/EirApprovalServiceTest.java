@@ -5,6 +5,7 @@ import com.gss.common.Constants;
 import com.gss.dto.EirApplyDTO;
 import com.gss.dto.EirRejectDTO;
 import com.gss.entity.EirOrder;
+import com.gss.entity.FeeRecord;
 import com.gss.entity.TransportCompany;
 import com.gss.mapper.DriverMapper;
 import com.gss.mapper.EirOrderMapper;
@@ -290,6 +291,43 @@ class EirApprovalServiceTest {
 
         assertTrue(error.getMessage().contains("撤销原因不能为空"));
         verify(canceller, never()).releaseActiveAppointment(any());
+        verify(eirMapper, never()).updateStatus(any());
+    }
+
+    private FeeRecord feeRecord(int payStatus) {
+        FeeRecord f = new FeeRecord();
+        f.setId(99L);
+        f.setEirId(10L);
+        f.setPayStatus(payStatus);
+        return f;
+    }
+
+    /** 撤销审核（已派单、费用未缴）：删除派单时生成的应收记录，避免留下孤儿挂账 */
+    @Test
+    void revokeDeletesUnpaidFeeRecord() {
+        when(eirMapper.selectById(10L)).thenReturn(eir(Constants.ST_DISPATCHED));
+        when(eirMapper.updateStatus(any())).thenReturn(1);
+        when(feeMapper.selectByEirId(10L)).thenReturn(feeRecord(Constants.PAY_UNPAID));
+
+        service.revokeReview(10L, rejectDto("资料复核不通过"), adminUser());
+
+        verify(feeMapper).deleteByEirId(10L);
+        ArgumentCaptor<EirOrder> captor = ArgumentCaptor.forClass(EirOrder.class);
+        verify(eirMapper).updateStatus(captor.capture());
+        assertEquals(Constants.ST_REJECTED, captor.getValue().getStatus());
+    }
+
+    /** 撤销审核（费用已缴）：拒绝操作，不删费用、不改状态，提示先走退费 */
+    @Test
+    void revokeBlockedWhenFeePaid() {
+        when(eirMapper.selectById(10L)).thenReturn(eir(Constants.ST_DISPATCHED));
+        when(feeMapper.selectByEirId(10L)).thenReturn(feeRecord(Constants.PAY_PAID));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.revokeReview(10L, rejectDto("资料复核不通过"), adminUser()));
+
+        assertTrue(error.getMessage().contains("请先处理退费"));
+        verify(feeMapper, never()).deleteByEirId(anyLong());
         verify(eirMapper, never()).updateStatus(any());
     }
 

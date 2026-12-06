@@ -281,6 +281,13 @@ public class EirService {
             throw new BusinessException("撤销原因不能超过 200 字");
         }
 
+        // 撤销审核后该单证不会再进闸，派单时生成的未缴费用必须一并回滚（与取消派单同语义）；
+        // 已缴费的不能静默丢弃，先走退款流程，避免钱已收但记录消失、账实不符
+        FeeRecord fee = feeMapper.selectByEirId(id);
+        if (fee != null && fee.getPayStatus() != null && fee.getPayStatus() == Constants.PAY_PAID) {
+            throw new BusinessException("该单证费用已缴纳，请先处理退费后再撤销审核");
+        }
+
         String targetStatus = stateMachine.validateAndTransition(eir.getStatus(), EirEvent.REVOKE_REVIEW);
 
         // 已预约的必须先取消预约并回补名额，再清派单信息；其余状态没有有效预约
@@ -300,8 +307,13 @@ public class EirService {
         update.setReviewBy(operator.getUserId());
         update.setReviewTime(LocalDateTime.now());
         update.setRejectReason(reason);
-        // CAS：仅当前状态与读取时一致才落库；失败则预约取消与名额回补一并回滚
+        // CAS：仅当前状态与读取时一致才落库；失败则预约取消、名额回补与费用回滚一并回滚
         EirStatus.casStatus(eirMapper, update, eir.getStatus());
+
+        // CAS 成功后再回滚未缴费记录：已退款记录保留，避免与退款审批流水脱节
+        if (fee != null && fee.getPayStatus() != null && fee.getPayStatus() == Constants.PAY_UNPAID) {
+            feeMapper.deleteByEirId(id);
+        }
     }
 
     /**
