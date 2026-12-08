@@ -151,10 +151,10 @@ Gss/
 
 ## 十、更多文档
 
-系统设计说明书（架构、数据库、核心模块、并发设计、答辩演示脚本与常见问题）见 [docs/系统设计说明.md](docs/系统设计说明.md)。
+系统设计说明书（架构、数据库、核心模块、并发设计、答辩演示脚本与常见问题）见 [docs/01-系统设计/系统设计说明.md](docs/01-系统设计/系统设计说明.md)。
 
-部署相关两份：通用流程见 [docs/部署手册.md](docs/部署手册.md)（WSL2 / 云服务器 / Nginx / systemd / 数据库迁移）；
-2026-12-08 阿里云 ECS 的实际部署过程与 7 个坑见 [docs/部署实录-20261208.md](docs/部署实录-20261208.md)，配套脚本在 [deploy/](deploy/)（`deploy.sh` 应用部署、`setup-local-db.sh` 本机 MySQL 初始化、`schema_rds.sql` 建表）。
+部署相关两份：通用流程见 [docs/02-部署运维/部署手册.md](docs/02-部署运维/部署手册.md)（WSL2 / 云服务器 / Nginx / systemd / 数据库迁移）；
+2026-12-08 阿里云 ECS 的实际部署过程与 7 个坑见 [docs/02-部署运维/部署实录-20261208.md](docs/02-部署运维/部署实录-20261208.md)，文档总索引见 [docs/README.md](docs/README.md)；配套脚本在 [deploy/](deploy/)（`deploy.sh` 应用部署、`setup-local-db.sh` 本机 MySQL 初始化、`schema_rds.sql` 建表）。
 
 
 ## 十一、一键启停与打包（推荐）
