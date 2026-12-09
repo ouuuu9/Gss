@@ -1,0 +1,2 @@
+# 发布脚本的服务器地址（本文件不入库，复制为 server.conf 后填写）
+SERVER=root@<你的服务器IP>

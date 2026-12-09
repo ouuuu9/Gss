@@ -40,9 +40,8 @@ cd backend && mvn spring-boot:run
 # 本地起前端
 cd frontend && npm run dev
 
-# 打包上传（云服务器）
-mvn -o clean package -DskipTests && npm run build
-scp -r backend/target/gss-backend-1.0.0.jar frontend/dist root@<IP>:/root/gss-upload/
+# 发布到云服务器（以 GitHub 仓库为准：拉取→构建→上传→重启）
+bash deploy/release.sh
 
 # 服务器侧
 systemctl status gss && tail -f /var/log/gss/app.log
