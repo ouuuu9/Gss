@@ -27,17 +27,41 @@ REMOTE_DIR=/root/gss-upload
 say() { printf "\n\033[1;36m==> %s\033[0m\n" "$*"; }
 
 say "1/6 检查工作区是否干净"
+# git status 依赖 index 缓存的 stat 信息。文件被 pull/IDE/编辑器重写后 mtime 变了，
+# 但内容与 index 一致时，status 仍会报 M（换行符、尾部空白等噪声也会报 M）。
+# 先刷新 index 的 stat 缓存，再只用「内容是否真的变了」来判断。
+git update-index -q --refresh >/dev/null 2>&1 || true
+
 if [ "${FORCE:-0}" = "1" ]; then
   echo "   [警告] FORCE=1，跳过干净检查（确认你清楚本次发布的内容）"
-elif [ -n "$(git status --porcelain)" ]; then
-  git status --short | head -10
-  echo ""
-  echo "[失败] 工作区有未提交改动，先提交或 stash，避免发布的不是仓库里的版本。"
-  echo "       若确认为误报（例如仅 mtime 变化导致 index 刷新），可加 FORCE=1 重跑："
-  echo "       FORCE=1 bash deploy/release.sh"
-  exit 1
 else
-  echo "   干净"
+  # 只认三类真改动：已暂存、工作区内容与 index 不同、未跟踪文件
+  dirty=""
+  if ! git diff --quiet 2>/dev/null; then
+    dirty="$(git diff --name-only | head -10)"
+  fi
+  if [ -z "$dirty" ] && ! git diff --cached --quiet 2>/dev/null; then
+    dirty="$(git diff --cached --name-only | head -10)"
+  fi
+  untracked="$(git ls-files --others --exclude-standard | head -10)"
+
+  if [ -n "$dirty" ] || [ -n "$untracked" ]; then
+    [ -n "$dirty" ] && { echo "   内容有改动："; echo "$dirty" | sed 's/^/     /'; }
+    [ -n "$untracked" ] && { echo "   未跟踪文件："; echo "$untracked" | sed 's/^/     /'; }
+    echo ""
+    echo "[失败] 工作区有未提交改动，先提交或 stash，避免发布的不是仓库里的版本。"
+    echo "       若确认为误报，可加 FORCE=1 重跑：FORCE=1 bash deploy/release.sh"
+    exit 1
+  fi
+
+  # 走到这里：内容层面干净。若 status 仍报 M，说明只是换行符/空白噪声，放行并提示。
+  noise="$(git status --porcelain 2>/dev/null | head -5)"
+  if [ -n "$noise" ]; then
+    echo "   干净（忽略换行符/空白差异）"
+    echo "$noise" | sed 's/^/     噪声: /'
+  else
+    echo "   干净"
+  fi
 fi
 
 say "2/6 同步远端"
