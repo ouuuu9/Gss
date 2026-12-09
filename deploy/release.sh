@@ -27,12 +27,18 @@ REMOTE_DIR=/root/gss-upload
 say() { printf "\n\033[1;36m==> %s\033[0m\n" "$*"; }
 
 say "1/6 检查工作区是否干净"
-if [ -n "$(git status --porcelain)" ]; then
+if [ "${FORCE:-0}" = "1" ]; then
+  echo "   [警告] FORCE=1，跳过干净检查（确认你清楚本次发布的内容）"
+elif [ -n "$(git status --porcelain)" ]; then
   git status --short | head -10
-  echo "[失败] 工作区有未提交改动，先提交或 stash，避免发布的不是仓库里的版本"
+  echo ""
+  echo "[失败] 工作区有未提交改动，先提交或 stash，避免发布的不是仓库里的版本。"
+  echo "       若确认为误报（例如仅 mtime 变化导致 index 刷新），可加 FORCE=1 重跑："
+  echo "       FORCE=1 bash deploy/release.sh"
   exit 1
+else
+  echo "   干净"
 fi
-echo "   干净"
 
 say "2/6 同步远端"
 git fetch --prune origin
