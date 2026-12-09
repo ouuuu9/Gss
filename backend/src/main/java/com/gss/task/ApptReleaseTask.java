@@ -12,8 +12,11 @@ import com.gss.statemachine.EirEvent;
 import com.gss.statemachine.EirStateMachine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -35,6 +38,14 @@ public class ApptReleaseTask {
     private final EirStateMachine stateMachine;
     private final AppointmentStateMachine apptStateMachine;
 
+    /**
+     * 自注入代理：releaseOne 需经 Spring 代理调用，@Transactional 才会生效，
+     * 保证「预约置失约 → 归还容量 → 回退单证」三步同事务提交或回滚。
+     */
+    @Lazy
+    @Autowired
+    private ApptReleaseTask self;
+
     @Scheduled(fixedDelay = 60000)
     public void releaseExpiredAppointments() {
         List<Appointment> expiredList;
@@ -46,14 +57,21 @@ public class ApptReleaseTask {
         }
         for (Appointment appt : expiredList) {
             try {
-                releaseOne(appt);
+                self.releaseOne(appt);
             } catch (Exception e) {
                 log.error("释放过期预约失败, appointmentId={}", appt.getId(), e);
             }
         }
     }
 
-    private void releaseOne(Appointment appt) {
+    @Transactional
+    public void releaseOne(Appointment appt) {
+        // 前置：单证仍在「已预约」状态才允许释放。
+        // 若车辆恰好并发进闸（单证已变 GATE_IN），不能把这条预约判成失约、更不能归还名额。
+        EirOrder eir = eirMapper.selectById(appt.getEirId());
+        if (eir == null || !Constants.ST_APPOINTED.equals(eir.getStatus())) {
+            return;
+        }
         // 状态机校验（ACTIVE → NO_SHOW）+ CAS：仅仍为 ACTIVE 才置为失约，防并发重复处理。
         // selectExpired 已过滤 verify_time 非空的记录，按时到港的车辆不会被判失约。
         String noShow = apptStateMachine.validateAndTransition(appt.getStatus(), AppointmentEvent.EXPIRE);
@@ -64,10 +82,6 @@ public class ApptReleaseTask {
         if (StringUtils.hasText(appt.getTimeSlot())) {
             slotCapacityMapper.release(appt.getLaneId(), appt.getApptDate(), appt.getTimeSlot());
         }
-        EirOrder eir = eirMapper.selectById(appt.getEirId());
-        if (eir == null || !Constants.ST_APPOINTED.equals(eir.getStatus())) {
-            return;
-        }
         String targetStatus = stateMachine.validateAndTransition(eir.getStatus(), EirEvent.EXPIRE_APPOINT);
         EirOrder update = new EirOrder();
         update.setId(eir.getId());
@@ -75,6 +89,9 @@ public class ApptReleaseTask {
         update.setTractorId(eir.getTractorId());
         update.setDriverId(eir.getDriverId());
         update.setExpectedStatus(eir.getStatus());
-        eirMapper.updateStatus(update);
+        // CAS 落空说明单证在本次释放途中被并发修改（如刚进闸），抛异常回滚前两步，避免数据不一致
+        if (eirMapper.updateStatus(update) == 0) {
+            throw new IllegalStateException("单证状态被并发修改，回滚本次预约释放, eirId=" + eir.getId());
+        }
     }
 }
