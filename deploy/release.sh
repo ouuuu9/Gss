@@ -26,43 +26,27 @@ REMOTE_DIR=/root/gss-upload
 
 say() { printf "\n\033[1;36m==> %s\033[0m\n" "$*"; }
 
-say "1/6 检查工作区是否干净"
-# git status 依赖 index 缓存的 stat 信息。文件被 pull/IDE/编辑器重写后 mtime 变了，
-# 但内容与 index 一致时，status 仍会报 M（换行符、尾部空白等噪声也会报 M）。
-# 先刷新 index 的 stat 缓存，再只用「内容是否真的变了」来判断。
-git update-index -q --refresh >/dev/null 2>&1 || true
-
-if [ "${FORCE:-0}" = "1" ]; then
-  echo "   [警告] FORCE=1，跳过干净检查（确认你清楚本次发布的内容）"
-else
-  # 只认三类真改动：已暂存、工作区内容与 index 不同、未跟踪文件
-  dirty=""
-  if ! git diff --quiet 2>/dev/null; then
-    dirty="$(git diff --name-only | head -10)"
-  fi
-  if [ -z "$dirty" ] && ! git diff --cached --quiet 2>/dev/null; then
-    dirty="$(git diff --cached --name-only | head -10)"
-  fi
-  untracked="$(git ls-files --others --exclude-standard | head -10)"
-
-  if [ -n "$dirty" ] || [ -n "$untracked" ]; then
-    [ -n "$dirty" ] && { echo "   内容有改动："; echo "$dirty" | sed 's/^/     /'; }
-    [ -n "$untracked" ] && { echo "   未跟踪文件："; echo "$untracked" | sed 's/^/     /'; }
-    echo ""
-    echo "[失败] 工作区有未提交改动，先提交或 stash，避免发布的不是仓库里的版本。"
-    echo "       若确认为误报，可加 FORCE=1 重跑：FORCE=1 bash deploy/release.sh"
-    exit 1
-  fi
-
-  # 走到这里：内容层面干净。若 status 仍报 M，说明只是换行符/空白噪声，放行并提示。
-  noise="$(git status --porcelain 2>/dev/null | head -5)"
-  if [ -n "$noise" ]; then
-    echo "   干净（忽略换行符/空白差异）"
-    echo "$noise" | sed 's/^/     噪声: /'
-  else
-    echo "   干净"
-  fi
+say "1/6 工作区状态（仅提示，不阻止发布）"
+# 历史上这一步用 git status 判断是否干净，在 Windows 上会误报：
+#   - core.autocrlf=true 时 Java 等文件工作区为 CRLF、index 为 LF
+#   - 若 bash 落到 WSL 的 bash，用的是 Linux git（autocrlf=false），看到的
+#     差异与 Windows git 完全不同，同一份代码一边干净一边脏
+# 因此改为只打印、不拦截。真正的发布版本以「第 2 步拉取到的 origin/main」为准。
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "   [注意] 当前是 WSL 的 bash，git 与换行符行为与 Windows 不同；"
+  echo "          构建建议改用 Git Bash（见部署手册）。"
 fi
+
+git update-index -q --refresh >/dev/null 2>&1 || true
+sub=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+if [ "$sub" = "0" ]; then
+  echo "   工作区干净"
+else
+  echo "   有 $sub 个文件在 git 看来有差异（换行符噪声很常见，不影响发布）："
+  git status --short 2>/dev/null | head -5 | sed 's/^/     /'
+  [ "$sub" -gt 5 ] && echo "     ...（其余 $((sub - 5)) 个略）"
+fi
+echo "   本次发布以远端 origin/main 为准，本地未提交改动不会进入构建"
 
 say "2/6 同步远端"
 git fetch --prune origin
