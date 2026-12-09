@@ -2,11 +2,12 @@
 # ======================================================================
 # GSS 发布脚本：以 GitHub 仓库为准，拉取最新 → 构建 → 上传 → 重启
 #
-# 前置：本机已能免密 git fetch（SSH key 已加到 GitHub），且能 ssh 到服务器
+# 前置：本机能 ssh 到服务器
 # 用法：
-#   bash deploy/release.sh                     # 服务器地址取 deploy/server.conf
-#   SERVER=root@1.2.3.4 bash deploy/release.sh # 临时指定
+#   bash deploy/release.sh                     # 直接构建当前代码并发布（不校验远端）
+#   SERVER=root@1.2.3.4 bash deploy/release.sh # 临时指定服务器
 #   SKIP_BUILD=1 bash deploy/release.sh        # 只上传+重启，不重新构建
+#   PULL=1 bash deploy/release.sh              # 发布前先 git pull
 # ======================================================================
 set -euo pipefail
 
@@ -26,7 +27,7 @@ REMOTE_DIR=/root/gss-upload
 
 say() { printf "\n\033[1;36m==> %s\033[0m\n" "$*"; }
 
-say "1/6 工作区状态（仅提示，不阻止发布）"
+say "1/6 工作区状态（仅提示，不做任何拦截）"
 # 历史上这一步用 git status 判断是否干净，在 Windows 上会误报：
 #   - core.autocrlf=true 时 Java 等文件工作区为 CRLF、index 为 LF
 #   - 若 bash 落到 WSL 的 bash，用的是 Linux git（autocrlf=false），看到的
@@ -46,27 +47,35 @@ else
   git status --short 2>/dev/null | head -5 | sed 's/^/     /'
   [ "$sub" -gt 5 ] && echo "     ...（其余 $((sub - 5)) 个略）"
 fi
-echo "   本次发布以远端 origin/main 为准，本地未提交改动不会进入构建"
+echo "   发布内容 = 下面第 2 步打印的那个提交，不再与远端比对"
 
-say "2/6 同步远端"
-git fetch --prune origin
-BEHIND=$(git rev-list --count HEAD..origin/main)
-AHEAD=$(git rev-list --count origin/main..HEAD)
-echo "   落后 origin/main: $BEHIND 个提交；领先: $AHEAD 个提交"
-if [ "$AHEAD" -gt 0 ]; then
-  echo "[失败] 本地有未推送的提交，先 git push，否则服务器拉到的不是最新"
-  exit 1
+say "2/6 当前提交（不校验远端）"
+# 不再 fetch/pull，也不再因「本地领先/落后」拒绝发布。
+# 直接用当前检出的代码构建，发布完打印提交号，出问题按这个号回溯。
+if [ "${PULL:-0}" = "1" ]; then
+  echo "   PULL=1：先拉取最新"
+  git fetch --prune origin
+  git pull --ff-only origin main
 fi
-git pull --ff-only origin main
 echo "   当前提交：$(git log --oneline -1)"
+echo "   分支：$(git rev-parse --abbrev-ref HEAD)"
 
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   say "3/6 构建后端（跳过测试）"
-  ( cd backend && mvn -o -q clean package -DskipTests )
+  # 先试离线（快），本地仓库缺插件时自动回退在线
+  if ! ( cd backend && mvn -o clean package -DskipTests -q ); then
+    echo "   [提示] 离线构建失败（可能缺插件），改为在线构建"
+    ( cd backend && mvn clean package -DskipTests -q )
+  fi
+  [ -f "$JAR" ] || { echo "[失败] 未生成 $JAR，见上方 Maven 输出"; exit 1; }
   ls -lh "$JAR" | awk '{print "   jar:", $5}'
 
   say "4/6 构建前端"
-  ( cd frontend && npm run build >/dev/null 2>&1 )
+  if ! ( cd frontend && npm run build ); then
+    echo "[失败] 前端构建失败，见上方输出"
+    exit 1
+  fi
+  [ -d "$DIST" ] || { echo "[失败] 未生成 $DIST"; exit 1; }
   echo "   dist: $(du -sh "$DIST" | cut -f1)"
 else
   say "3-4/6 跳过构建（SKIP_BUILD=1）"
